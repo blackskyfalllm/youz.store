@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Admin YOUZ Store</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fdf6e3;color:#141414;font:16px/1.5 system-ui,sans-serif;padding:16px 16px 120px;max-width:720px;margin:auto}
+h1{font-size:22px;margin:6px 0 14px}h2{font-size:16px;margin:0 0 10px}.card{background:#fff;border:1px solid #0002;border-radius:16px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:#5f5a49;margin-top:10px}input,select{width:100%;font:16px system-ui;padding:12px;border:1px solid #0003;border-radius:12px;background:#fff;color:#141414}
+button{font:600 15px system-ui;border:0;border-radius:99px;padding:13px 18px;background:#f5a90f;color:#141414;cursor:pointer;margin:4px 6px 4px 0}button.gray{background:#e8e2cf}button.red{background:#fecaca}button:disabled{opacity:.5}
+.cols{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.cols label{display:flex;align-items:center;gap:6px;margin:0;padding:8px 12px;border:1px solid #0002;border-radius:99px;color:#141414;font-size:14px}.cols input{width:auto}.cols i{width:16px;height:16px;border-radius:50%;border:1px solid #0004;display:inline-block}
+.ph{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.th{width:92px}.th img{width:92px;height:92px;object-fit:cover;border-radius:10px;display:block}.th button{padding:7px 8px;font-size:12px;width:100%;margin:3px 0 0}
+.note{border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px}.ok{background:#dcfce7;border:1px solid #2f9e44}.bad{background:#fee2e2;border:1px solid #e03131}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fffaf0f2;border-top:1px solid #0002;padding:10px 16px calc(10px + env(safe-area-inset-bottom));backdrop-filter:blur(10px)}.bar div{max-width:720px;margin:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top{display:flex;justify-content:space-between;align-items:center}
+</style></head><body>
+<div class="top"><h1>Admin YOUZ Store</h1><button class="gray" id="logout" hidden>Déconnexion</button></div>
+
+<section id="login" class="card">
+ <h2>Connexion</h2>
+ <form id="lf"><label for="pw">Mot de passe admin</label><input id="pw" type="password" autocomplete="current-password" required>
+ <button id="lb">Se connecter</button></form>
+ <div id="lmsg" class="note bad" hidden role="alert"></div>
+</section>
+
+<section id="app" hidden>
+ <div id="msg" class="note" hidden role="status"></div>
+ <div id="list"></div>
+ <button id="add" class="gray">+ Ajouter un produit</button>
+ <div class="bar"><div><button id="pub">Publier les modifications</button><span id="st"></span></div></div>
+</section>
+
+<script>
+const CATS={Headphones:'Casque',Earbuds:'Écouteurs',PowerBanks:'Power bank'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pw='',data=null,dirty=false;
+
+async function api(action,extra={}){
+ let r;try{r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,action,...extra})})}catch(e){return{net:true}}
+ let j=null;try{j=await r.json()}catch(e){return{net:true}}
+ return{status:r.status,j};
+}
+const ERR={
+ net:"Impossible de joindre le serveur. Ouvre cette page depuis ton site publié (ton-site.vercel.app/admin.html), pas depuis un aperçu.",
+ 401:'Mot de passe incorrect.',429:'Trop d’essais ratés. Réessaie dans 15 minutes.',
+ config:'Le serveur n’est pas configuré : il manque des variables dans Vercel (ADMIN_PASSWORD, GITHUB_TOKEN, GITHUB_REPO).',
+ invalid:'Données refusées. Vérifie que chaque produit a un nom français et un prix entier.',
+ toobig:'Le fichier est trop lourd. Retire des photos.',
+ conflict:'Le fichier a changé entre-temps. Recharge la page et réessaie.',
+ github:'GitHub a refusé la demande. Vérifie GITHUB_TOKEN (droit « Contents : Read and write »), GITHUB_REPO et la branche.'};
+const why=x=>x.net?ERR.net:(x.status===401?ERR[401]:x.status===429?ERR[429]:ERR[x.j&&x.j.error]||'Erreur inconnue ('+x.status+').');
+
+$('lf').addEventListener('submit',async e=>{
+ e.preventDefault();$('lb').disabled=true;$('lb').textContent='Connexion…';$('lmsg').hidden=true;
+ pw=$('pw').value;const x=await api('load');
+ $('lb').disabled=false;$('lb').textContent='Se connecter';
+ if(x.net||x.status!==200||!x.j.ok){pw='';$('lmsg').textContent=why(x);$('lmsg').hidden=false;return}
+ data=x.j.data;if(!data||!Array.isArray(data.products)){pw='';$('lmsg').textContent='Le fichier products.json du dépôt est illisible.';$('lmsg').hidden=false;return}
+ $('login').hidden=true;$('app').hidden=false;$('logout').hidden=false;$('pw').value='';draw();
+});
+$('logout').onclick=()=>{if(dirty&&!confirm('Tu as des modifications non publiées. Te déconnecter quand même ?'))return;dirty=false;location.reload()};
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+
+function size(){return JSON.stringify(data).length}
+function status(){$('st').textContent=(dirty?'Modifications non publiées · ':'')+Math.round(size()/1024)+' Ko';$('pub').disabled=!dirty||size()>3400000}
+function draw(){
+ $('list').innerHTML=data.products.map((p,i)=>`<div class="card"><h2>${esc(p.name.fr||p.id)}</h2>
+ <label>Catégorie<select data-i="${i}" data-f="category">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${p.category===k?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Prix en DA<input type="number" min="1" step="1" inputmode="numeric" data-i="${i}" data-f="price" value="${esc(p.price)}"></label>
+ <label>Nom (français)<input data-i="${i}" data-f="name.fr" value="${esc(p.name.fr||'')}"></label>
+ <label>Nom (arabe)<input dir="rtl" data-i="${i}" data-f="name.ar" value="${esc(p.name.ar||'')}"></label>
+ <label>Nom (anglais)<input data-i="${i}" data-f="name.en" value="${esc(p.name.en||'')}"></label>
+ <label>Photos (4 maximum, la première est la photo principale)</label><div class="ph">${(p.images||[]).map((s,k)=>`<div class="th"><img src="${esc(s)}" alt=""><button class="gray" data-pm="${i},${k}">${k?'Principale':'★ Principale'}</button><button class="red" data-pd="${i},${k}">Retirer</button></div>`).join('')}</div>
+ <input type="file" accept="image/*" multiple data-photo="${i}"><span id="pm${i}"></span>
+ <label>Couleurs disponibles (aucune cochée = pas de choix de couleur)</label><div class="cols">${Object.entries(data.palette||{}).map(([k,c])=>`<label><input type="checkbox" data-i="${i}" data-c="${k}" ${(p.colors||[]).includes(k)?'checked':''}><i style="background:${esc(c.hex)}"></i>${esc(c.fr)}</label>`).join('')}</div>
+ <p><button class="red" data-del="${i}">Supprimer ce produit</button></p></div>`).join('');
+ status();
+}
+const touch=()=>{dirty=true;status()};
+
+document.addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i===undefined||t.dataset.photo!==undefined)return;const p=data.products[i];
+ if(t.dataset.c){p.colors=p.colors||[];p.colors=t.checked?[...new Set([...p.colors,t.dataset.c])]:p.colors.filter(k=>k!==t.dataset.c)}
+ else if(t.dataset.f==='price')p.price=Math.round(Number(t.value))||0;
+ else if(t.dataset.f.startsWith('name.'))p.name[t.dataset.f.slice(5)]=t.value;
+ else p[t.dataset.f]=t.value;touch()});
+
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const r=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.78))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.photo===undefined)return;const i=+t.dataset.photo,p=data.products[i];p.images=p.images||[];let bad=0,full=0;
+ for(const f of t.files){if(p.images.length>=4){full++;continue}try{p.images.push(await shrink(f))}catch(x){bad++}}
+ touch();draw();const m=$('pm'+i);if(m&&(bad||full))m.textContent=(bad?bad+' photo(s) illisible(s). ':'')+(full?'Maximum 4 photos.':'')});
+
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.pd){const[i,k]=b.dataset.pd.split(',').map(Number);data.products[i].images.splice(k,1);touch();draw()}
+ if(b.dataset.pm){const[i,k]=b.dataset.pm.split(',').map(Number);const im=data.products[i].images;im.unshift(im.splice(k,1)[0]);touch();draw()}
+ if(b.dataset.del!==undefined&&confirm('Supprimer ce produit ?')){data.products.splice(+b.dataset.del,1);touch();draw()}
+ if(b.id==='add'){data.products.push({id:'prod-'+Date.now().toString(36),category:'Headphones',price:1000,colors:[],images:[],name:{fr:'Nouveau produit',ar:'',en:''}});touch();draw();scrollTo(0,document.body.scrollHeight)}
+ if(b.id==='pub'){
+  if(!data.products.length){show('Ajoute au moins un produit.',false);return}
+  b.disabled=true;b.textContent='Publication…';const x=await api('save',{data});b.textContent='Publier les modifications';
+  if(x.net||x.status!==200||!x.j.ok){show(why(x),false);status();return}
+  dirty=false;status();show('Publié ✓ Le site se met à jour dans environ 1 minute.',true);scrollTo(0,0)}
+});
+function show(t,ok){const m=$('msg');m.textContent=t;m.className='note '+(ok?'ok':'bad');m.hidden=false}
+</script></body></html>

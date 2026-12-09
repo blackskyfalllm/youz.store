@@ -1,0 +1,30 @@
+{
+  "palette": {
+    "black":  { "hex": "#141414", "fr": "Noir",    "ar": "أسود",    "en": "Black" },
+    "white":  { "hex": "#ffffff", "fr": "Blanc",   "ar": "أبيض",    "en": "White" },
+    "gray":   { "hex": "#8b8b8b", "fr": "Gris",    "ar": "رمادي",   "en": "Gray" },
+    "silver": { "hex": "#c9ccd1", "fr": "Argent",  "ar": "فضي",     "en": "Silver" },
+    "red":    { "hex": "#e03131", "fr": "Rouge",   "ar": "أحمر",    "en": "Red" },
+    "blue":   { "hex": "#2f6df6", "fr": "Bleu",    "ar": "أزرق",    "en": "Blue" },
+    "green":  { "hex": "#2f9e44", "fr": "Vert",    "ar": "أخضر",    "en": "Green" },
+    "pink":   { "hex": "#f783ac", "fr": "Rose",    "ar": "وردي",    "en": "Pink" },
+    "yellow": { "hex": "#fcc419", "fr": "Jaune",   "ar": "أصفر",    "en": "Yellow" },
+    "purple": { "hex": "#7048e8", "fr": "Violet",  "ar": "بنفسجي",  "en": "Purple" },
+    "orange": { "hex": "#f76707", "fr": "Orange",  "ar": "برتقالي", "en": "Orange" },
+    "gold":   { "hex": "#d4a017", "fr": "Doré",    "ar": "ذهبي",    "en": "Gold" }
+  },
+  "products": [
+    {
+      "id": "prod-1", "category": "Headphones", "price": 4200, "colors": [],
+      "name": { "fr": "Casque Bluetooth sans fil ANC", "ar": "سماعة رأس بلوتوث لاسلكية بخاصية ANC", "en": "ANC Wireless Bluetooth Headphones" }
+    },
+    {
+      "id": "prod-2", "category": "PowerBanks", "price": 3200, "colors": [],
+      "name": { "fr": "Power bank charge rapide 10 000 mAh", "ar": "باور بنك شحن سريع 10000 mAh", "en": "10,000mAh Fast Charging Power Bank" }
+    },
+    {
+      "id": "prod-3", "category": "Earbuds", "price": 2900, "colors": [],
+      "name": { "fr": "Écouteurs TWS Bluetooth faible latence", "ar": "سماعات TWS بلوتوث بزمن استجابة منخفض", "en": "TWS Bluetooth Earbuds (Low Latency)" }
+    }
+  ]
+}
